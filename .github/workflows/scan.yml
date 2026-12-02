@@ -1,0 +1,39 @@
+name: Lidl Price Scanner
+on:
+  schedule:
+    - cron: '17 20 * * 3,6'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: lidl-scanner
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: playwright install --with-deps chromium
+      - run: python scanner.py
+      - name: Upload diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scanner-diagnostics
+          path: diagnostics/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Commit results
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/
+          if ! git diff --cached --quiet; then
+            git commit -m "Update Lidl prices $(date -u +%F)"
+            git push
+          fi
