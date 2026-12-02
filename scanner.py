@@ -1,4 +1,7 @@
 import csv
+import json
+from html import unescape
+from decimal import Decimal
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -9,50 +12,35 @@ BASE = 'https://www.lidl.co.uk'
 CATEGORIES = {'Kitchen & Household': 'kitchen-household', 'DIY & Garden': 'diy-garden', 'Sport & Leisure': 'sport-leisure'}
 FIELDS = ['scan_date', 'category', 'product_id', 'name', 'price', 'url']
 DATA = Path(__file__).resolve().parent / 'data'
-PRICE = re.compile(r'£\s*(\d[\d,]*\.\d{2})\b')
 
-# Find the smallest ancestor of a product link containing a price and no
-# other distinct product links. Prefer a machine-readable current price.
-EXTRACT = r'''() => Array.from(document.querySelectorAll('a[href*="/p/"]')).map(a => {
- const links = e => new Set([...e.querySelectorAll('a[href*="/p/"]')].map(x => x.href.split('?')[0].split('#')[0]));
- let e = a;
- while (e && e !== document.body) {
-   if (links(e).size > 1) return null;
-   const t = e.innerText || '';
-   if (/£\s*\d/.test(t)) {
-     const heading = e.querySelector('h2,h3,h4,[class*="product-title"],[class*="productTitle"]');
-     const img = e.querySelector('img[alt]');
-     const machine = e.querySelector('[itemprop="price"], [data-price]');
-     return {url:a.href, text:t, name:heading?.innerText || a.getAttribute('aria-label') || img?.alt || '', machine:machine?.getAttribute('content') || machine?.getAttribute('data-price') || ''};
-   }
-   e = e.parentElement;
- }
- return null;
-}).filter(Boolean)'''
+# Product metadata is present even when visual tiles are still skeletons.
+SELECTOR = '.s-product-grid [data-grid-data]'
+
 
 def parse_card(card):
-    path = urlsplit(card['url']).path.rstrip('/')
-    match = re.search(r'/p(\d+)$', path)
-    # Lidl URLs commonly end in /p followed by the numeric product ID.
-    if not match:
-        match = re.search(r'/p/(\d+)$', path)
-    if not match:
-        raise ValueError(f'Unrecognised product URL: {path}')
-    prices = PRICE.findall(card['text'])
-    machine = card.get('machine', '').strip()
-    if re.fullmatch(r'\d+\.\d{2}', machine):
-        price = machine
-    elif len(set(prices)) == 1:
-        price = prices[0].replace(',', '')
-    else:
-        raise ValueError(f'Ambiguous/missing price: {path}: {prices}')
-    name = card.get('name', '').strip()
-    if not name or name.lower() in ('image', 'product'):
-        lines = [x.strip() for x in card['text'].splitlines() if x.strip()]
-        name = next((x for x in lines if len(x) > 4 and '£' not in x and not re.search(r'^(from|in store|available|only|lidl plus|save)\b', x, re.I)), '')
-    if not name:
-        raise ValueError(f'Missing name: {path}')
-    return {'product_id': match.group(1), 'name': ' '.join(name.split()), 'price': price, 'url': BASE + path}
+    product_id = str(card['productId'])
+    name = ' '.join(unescape(card['fullTitle']).split())
+    path = urlsplit(card['canonicalUrl']).path
+    if not name or not path.endswith('/p' + product_id):
+        raise ValueError(f'Invalid product metadata: {product_id}')
+    price = card.get('price', {}).get('price')
+    # Track the regular price, not a conditional Lidl Plus discount.
+    if price is None:
+        regular = set()
+        for offer in card.get('lidlPlus', []):
+            text = offer.get('price', {}).get('basePrice', {}).get('text', '')
+            match = re.search(r'Regular price\s*£\s*(\d[\d,]*\.\d{2})', text, re.I)
+            if match:
+                regular.add(match.group(1).replace(',', ''))
+        if len(regular) == 1:
+            price = regular.pop()
+    if price is None:
+        raise ValueError(f'Missing regular price: {product_id} {name}')
+    amount = Decimal(str(price))
+    if not amount.is_finite() or amount <= 0:
+        raise ValueError(f'Invalid price: {product_id}')
+    return {'product_id': product_id, 'name': name,
+            'price': f'{amount:.2f}', 'url': urljoin(BASE, path)}
 
 def visit(page, url):
     response = page.goto(url, wait_until='domcontentloaded', timeout=60000)
@@ -78,65 +66,35 @@ def discover(page):
 
 def scan_category(page, url):
     visit(page, url)
-
-    selector = 'a[href*="/p/"], a[href*="/p1"]'
-
-    page.locator(selector).first.wait_for(timeout=30000)
-
-    for _ in range(40):
-        more = page.get_by_text(
-            'Load more products', exact=True
-        ).first
-
+    tiles = page.locator(SELECTOR)
+    tiles.first.wait_for(state='attached', timeout=30000)
+    expected = 0
+    for _ in range(41):
+        count_text = page.locator('.s-load-more__text').all_text_contents()
+        counts = re.findall(r'(\d+)\s*/\s*(\d+)\s*Products?', ' '.join(count_text), re.I)
+        expected = max([expected] + [int(total) for _, total in counts])
+        before = tiles.count()
+        print(f'Loaded {before} / {expected or "unknown"} tiles', flush=True)
+        more = page.get_by_role('button', name='Load more products', exact=True).first
+        if expected and before >= expected:
+            break
         if not more.is_visible():
             break
-
-        before = page.locator(selector).count()
         more.click(timeout=10000)
-
         page.wait_for_function(
             '(args) => document.querySelectorAll(args.selector).length > args.before',
-            arg={
-                'selector': selector,
-                'before': before
-            },
-            timeout=20000
-        )
+            arg={'selector': SELECTOR, 'before': before}, timeout=30000)
     else:
         raise RuntimeError('Pagination limit reached')
-
-    body = page.locator('body').inner_text()
-    counts = re.findall(
-        r'(\d+)\s*/\s*(\d+)\s*Products?', body, re.I
-    )
-
-    cards = page.evaluate(EXTRACT)
     rows = {}
-    failures = []
-
-    for card in cards:
-        try:
-            row = parse_card(card)
-            key = row['product_id']
-
-            if key in rows and rows[key]['price'] != row['price']:
-                raise ValueError(f'Conflicting prices for {key}')
-
-            rows[key] = row
-
-        except ValueError as exc:
-            failures.append(str(exc))
-
-    expected = max(
-        (int(total) for _, total in counts), default=0
-    )
-
-    if failures or not expected or len(rows) != expected:
-        raise RuntimeError(
-            f'Incomplete extraction: {len(rows)} unique products, '
-            f'advertised {expected}; errors: {failures[:10]}'
-        )
-
+    for raw in tiles.evaluate_all('(els) => els.map(e => e.getAttribute("data-grid-data"))'):
+        row = parse_card(json.loads(raw))
+        key = row['product_id']
+        if key in rows and rows[key] != row:
+            raise RuntimeError(f'Conflicting data for {key}')
+        rows[key] = row
+    if not expected or len(rows) != expected:
+        raise RuntimeError(f'Incomplete extraction: {len(rows)} unique products, advertised {expected}')
     return list(rows.values())
 
 def write_csv(path, rows):
