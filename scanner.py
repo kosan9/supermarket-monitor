@@ -78,33 +78,65 @@ def discover(page):
 
 def scan_category(page, url):
     visit(page, url)
-    page.locator('a[href*="/p/"]').first.wait_for(timeout=30000)
+
+    selector = 'a[href*="/p/"], a[href*="/p1"]'
+
+    page.locator(selector).first.wait_for(timeout=30000)
+
     for _ in range(40):
-        more = page.get_by_text('Load more products', exact=True).first
+        more = page.get_by_text(
+            'Load more products', exact=True
+        ).first
+
         if not more.is_visible():
             break
-        before = page.locator('a[href*="/p/"]').count()
+
+        before = page.locator(selector).count()
         more.click(timeout=10000)
-        page.wait_for_function('(n) => document.querySelectorAll(\'a[href*="/p/"]\').length > n', arg=before, timeout=20000)
+
+        page.wait_for_function(
+            '(args) => document.querySelectorAll(args.selector).length > args.before',
+            arg={
+                'selector': selector,
+                'before': before
+            },
+            timeout=20000
+        )
     else:
         raise RuntimeError('Pagination limit reached')
+
     body = page.locator('body').inner_text()
-    counts = re.findall(r'(\d+)\s*/\s*(\d+)\s*Products?', body, re.I)
+    counts = re.findall(
+        r'(\d+)\s*/\s*(\d+)\s*Products?', body, re.I
+    )
+
     cards = page.evaluate(EXTRACT)
     rows = {}
     failures = []
+
     for card in cards:
         try:
             row = parse_card(card)
             key = row['product_id']
+
             if key in rows and rows[key]['price'] != row['price']:
                 raise ValueError(f'Conflicting prices for {key}')
+
             rows[key] = row
+
         except ValueError as exc:
             failures.append(str(exc))
-    expected = max((int(total) for _, total in counts), default=0)
+
+    expected = max(
+        (int(total) for _, total in counts), default=0
+    )
+
     if failures or not expected or len(rows) != expected:
-        raise RuntimeError(f'Incomplete extraction: {len(rows)} unique products, advertised {expected}; errors: {failures[:10]}')
+        raise RuntimeError(
+            f'Incomplete extraction: {len(rows)} unique products, '
+            f'advertised {expected}; errors: {failures[:10]}'
+        )
+
     return list(rows.values())
 
 def write_csv(path, rows):
