@@ -3,3 +3,9 @@ __pycache__/
 diagnostics/
 *.tmp
 .DS_Store
+api_response.json
+test_api.py
+scan.log
+diagnostics/
+__pycache__/
+.venv/
