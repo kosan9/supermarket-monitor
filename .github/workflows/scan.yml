@@ -18,7 +18,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
-      - run: playwright install --with-deps chromium
       - run: python scanner.py
       - name: Upload diagnostics on failure
         if: failure()
