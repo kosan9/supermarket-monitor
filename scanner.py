@@ -10,7 +10,12 @@ import requests
 
 BASE = 'https://www.lidl.co.uk'
 API = BASE + '/q/api/search'
-CATEGORIES = {'Kitchen & Household': '10068166', 'DIY & Garden': '10068222', 'Sport & Leisure': '10068226'}
+CATEGORIES = {
+    "Kitchen & Household": "10068166",
+    "DIY & Garden": "10068222",
+    "Sport & Leisure": "10068226",
+    "Home Living & Furniture": "10068371",
+}
 FIELDS = ['scan_date', 'category', 'product_id', 'name', 'price', 'url', 'lidl_plus_price', 'available_from', 'available_until', 'ian']
 DATA = Path(__file__).resolve().parent / 'data'
 UK = ZoneInfo('Europe/London')
@@ -60,35 +65,80 @@ def scan_category(session, category, cid):
     rows = {}
     offset = 0
     expected = None
+
     for _ in range(100):
-        response = session.get(API, params={'offset': offset, 'fetchsize': 100,
-            'locale': 'en_GB', 'assortment': 'GB', 'version': '2.1.0',
-            'category.id': cid}, timeout=30)
+        response = session.get(
+            API,
+            params={
+                'offset': offset,
+                'fetchsize': 100,
+                'locale': 'en_GB',
+                'assortment': 'GB',
+                'version': '2.1.0',
+                'category.id': cid
+            },
+            timeout=30
+        )
+
         response.raise_for_status()
         data = response.json()
         total = int(data['numFound'])
-        selected = data['selections']['values']
-        if not any(s.get('code') == 'category' and str(s.get('value')) == cid and s.get('label') == category for s in selected):
-            raise RuntimeError(f'Unexpected category response: {category}')
+
+        # Validate category ID only, not the display name.
+        selected = data.get('selections', {}).get('values', [])
+
+        if not any(
+            s.get('code') == 'category'
+            and str(s.get('value')) == str(cid)
+            for s in selected
+        ):
+            raise RuntimeError(
+                f'Unexpected category response: {category}\n'
+                f'Requested ID: {cid}\n'
+                f'API selections: {selected}'
+            )
+
         if expected is None:
             expected = total
+
         if total != expected or int(data['offset']) != offset:
             raise RuntimeError(f'Pagination changed: {category}')
+
         items = data['items']
+
         for item in items:
             row = parse_item(item)
-            if row['product_id'] in rows:
-                print(f'WARNING: Duplicate product {row["product_id"]}: {row["name"]}')
+            key = row['product_id']
+
+            if key in rows:
+                if rows[key]['price'] != row['price']:
+                    raise RuntimeError(
+                        f'Conflicting prices for product {key}: '
+                        f'{rows[key]["price"]} vs {row["price"]}'
+                    )
+
+                print(
+                    f'WARNING: Duplicate product {key}: {row["name"]}',
+                    flush=True
+                )
                 continue
-            rows[row['product_id']] = row
+
+            rows[key] = row
+
         offset += len(items)
-        print(f'{category}: {offset}/{expected} products', flush=True)
+
+        print(
+            f'{category}: {offset}/{expected} products',
+            flush=True
+        )
+
         if offset == expected:
             return list(rows.values())
+
         if not items or offset > expected:
             raise RuntimeError(f'Incomplete response: {category}')
-    raise RuntimeError(f'Pagination limit: {category}')
 
+    raise RuntimeError(f'Pagination limit: {category}')
 
 def write_csv(path, rows):
     path.parent.mkdir(parents=True, exist_ok=True)

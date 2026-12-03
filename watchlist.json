@@ -1,0 +1,22 @@
+[
+  {"name":"Power bank","keywords":["power bank","powerbank"],"max_price":null},
+  {"name":"Parkside 20V battery","keywords":["20v battery","20v rechargeable battery","20v * battery","20v * batteries","20v * battery pack"],"max_price":null},
+  {"name":"High Speed Mini Fan","keywords":["high speed mini fan","high speed fan","jet fan","turbo fan","mini fan"],"max_price":10},
+  {"name":"USB rechargeable fan","keywords":["usb fan","usb * fan","rechargeable fan","handheld fan"],"max_price":10},
+  {"name":"Camping lantern","keywords":["lantern","camping light"],"max_price":10},
+  {"name":"Battery charger","keywords":["battery charger","battery * charger"],"max_price":null},
+  {"name":"Power inverter","keywords":["inverter"],"max_price":null},
+  {"name":"USB-C PD charger","keywords":["usb c * charger","pd charger","power delivery charger"],"max_price":null},
+  {"name":"Camping stove","keywords":["camping stove","camping cooker","portable gas stove"],"max_price":null},
+  {"name":"Camping gas cartridges","keywords":["gas cartridge","gas canister","butane cartridge","butane canister"],"max_price":null},
+  {
+    "name": "Wireless Charger",
+    "keywords": [
+        "wireless charger",
+        "magnetic charger",
+        "wireless charging",
+        "magsafe"
+    ],
+    "max_price": 15.00
+   }
+]
