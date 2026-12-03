@@ -1,7 +1,7 @@
 name: Lidl Price Scanner
 on:
   schedule:
-    - cron: '17 20 * * 3,6'
+    - cron: '11 8 * * 0,4'
   workflow_dispatch:
 permissions:
   contents: write
