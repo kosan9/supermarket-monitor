@@ -3,6 +3,7 @@ import csv
 import html
 from pathlib import Path
 from http.server import HTTPServer, BaseHTTPRequestHandler
+import webbrowser
 
 PORT = 8088
 CSV_FILE = Path(__file__).parent / "data" / "latest.csv"
@@ -264,9 +265,13 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     server = HTTPServer(("127.0.0.1", PORT), Handler)
 
+    url = f"http://localhost:{PORT}"
+
     print(f"Reading: {CSV_FILE}")
-    print(f"Open: http://localhost:{PORT}", flush=True)
+    print(f"Open: {url}", flush=True)
     print("Press Ctrl+C to stop.")
+
+    webbrowser.open(url)
 
     try:
         server.serve_forever()
@@ -274,3 +279,4 @@ if __name__ == "__main__":
         print("\nServer stopped.")
     finally:
         server.server_close()
+
