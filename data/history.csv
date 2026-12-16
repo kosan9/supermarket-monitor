@@ -1082,6 +1082,7 @@ scan_date,category,product_id,name,price,url,lidl_plus_price,available_from,avai
 2026-12-15,Sport & Leisure,11042945,MAX WORLD Dog Toy Assortment,3.49,https://www.lidl.co.uk/p/max-world-dog-toy-assortment/p11042945,,2026-12-13,2026-12-16,523000
 2026-12-15,Sport & Leisure,11700315,SANITAS Recovery Boots,49.99,https://www.lidl.co.uk/p/sanitas-recovery-boots/p11700315,39.99,2026-12-13,2026-12-19,554171
 2026-12-15,Sport & Leisure,11136871,UMBRO Beanie,5.99,https://www.lidl.co.uk/p/umbro-beanie/p11136871,,2026-12-13,2026-12-16,557772
+2026-12-16,DIY & Garden,11121015,CAT Men's Work Socks - 3 Pairs,4.99,https://www.lidl.co.uk/p/cat-men-s-work-socks-3-pairs/p11121015,,2026-12-20,2026-12-23,522580
 2026-12-16,DIY & Garden,11112418,PARKSIDE Adjustable Wrench / Water Pump Plier Set,9.99,https://www.lidl.co.uk/p/parkside-adjustable-wrench-water-pump-plier-set/p11112418,,2026-12-20,2026-12-23,523345
 2026-12-16,DIY & Garden,11118044,PARKSIDE Gel Knee Pads,5.99,https://www.lidl.co.uk/p/parkside-gel-knee-pads/p11118044,,2026-12-20,2026-12-23,500121
 2026-12-16,DIY & Garden,11118034,PARKSIDE Multi-Tool Accessories,1.99,https://www.lidl.co.uk/p/parkside-multi-tool-accessories/p11118034,,2026-12-20,2026-12-23,500086
@@ -1121,10 +1122,8 @@ scan_date,category,product_id,name,price,url,lidl_plus_price,available_from,avai
 2026-12-16,Home Living & Furniture,12282764,Character Mood Light,7.99,https://www.lidl.co.uk/p/character-mood-light/p12282764,,2026-12-10,2026-12-16,
 2026-12-16,Home Living & Furniture,11717481,DELUXE Aromatic Handwash,2.99,https://www.lidl.co.uk/p/deluxe-aromatic-handwash/p11717481,2.39,2026-12-17,2026-12-23,5231604
 2026-12-16,Home Living & Furniture,11671831,DELUXE Christmas Gonk Showstopper,12.99,https://www.lidl.co.uk/p/deluxe-christmas-gonk-showstopper/p11671831,9.99,2026-12-19,2026-12-26,5238791
-2026-12-16,Home Living & Furniture,11317099,DELUXE Christmas Post Box Showtopper,7.99,https://www.lidl.co.uk/p/deluxe-christmas-post-box-showtopper/p11317099,,,,5238186
 2026-12-16,Home Living & Furniture,11132257,Dentalux Water Jet Flosser,14.99,https://www.lidl.co.uk/p/dentalux-water-jet-flosser/p11132257,,2026-12-17,2026-12-23,552332
 2026-12-16,Home Living & Furniture,11042529,EASYMAXX Wellness Shower Head,4.49,https://www.lidl.co.uk/p/easymaxx-wellness-shower-head/p11042529,,2026-12-17,2026-12-23,523916
-2026-12-16,Home Living & Furniture,11121053,LIVARNO Adults' Bath Robe,6.99,https://www.lidl.co.uk/p/livarno-adults-bath-robe/p11121053,,2026-12-17,2026-12-23,522904
 2026-12-16,Home Living & Furniture,11028359,LIVARNO Bath Mat,5.99,https://www.lidl.co.uk/p/livarno-bath-mat/p11028359,,2026-12-17,2026-12-23,524807
 2026-12-16,Home Living & Furniture,11122929,LIVARNO Bath Towel,4.99,https://www.lidl.co.uk/p/livarno-bath-towel/p11122929,,2026-12-17,2026-12-23,537828
 2026-12-16,Home Living & Furniture,11131795,LIVARNO Bathroom Accessories,2.99,https://www.lidl.co.uk/p/livarno-bathroom-accessories/p11131795,,2026-12-17,2026-12-23,551274
@@ -1153,6 +1152,7 @@ scan_date,category,product_id,name,price,url,lidl_plus_price,available_from,avai
 2026-12-16,Home Living & Furniture,11042357,LIVARNO Storage Bench,16.99,https://www.lidl.co.uk/p/livarno-storage-bench/p11042357,,2026-12-17,2026-12-23,521404
 2026-12-16,Home Living & Furniture,11128689,LIVARNO Toilet Brush & Holder,3.99,https://www.lidl.co.uk/p/livarno-toilet-brush-holder/p11128689,,2026-12-17,2026-12-23,547093
 2026-12-16,Home Living & Furniture,11043727,LIVARNO Toilet Night Light,2.99,https://www.lidl.co.uk/p/livarno-toilet-night-light/p11043727,,2026-12-17,2026-12-23,523934
+2026-12-16,Home Living & Furniture,11317099,MILBONA Christmas Post Box Showtopper,7.99,https://www.lidl.co.uk/p/milbona-christmas-post-box-showtopper/p11317099,,,,5238186
 2026-12-16,Home Living & Furniture,11043835,REMINGTON Hair Clipper Stylist,24.99,https://www.lidl.co.uk/p/remington-hair-clipper-stylist/p11043835,,2026-12-10,2026-12-16,521113
 2026-12-16,Home Living & Furniture,11663425,REMINGTON Personal Groomer,16.99,https://www.lidl.co.uk/p/remington-personal-groomer/p11663425,,2026-12-17,2026-12-23,558656
 2026-12-16,Home Living & Furniture,12322270,RUSSELL HOBBS 10L Dehumidifier,79.99,https://www.lidl.co.uk/p/russell-hobbs-10l-dehumidifier/p12322270,,2026-12-10,2026-12-16,
