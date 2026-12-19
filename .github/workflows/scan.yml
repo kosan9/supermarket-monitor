@@ -1,32 +1,42 @@
 name: Lidl Price Scanner
+
 on:
   schedule:
     - cron: '11 8 * * *'
   workflow_dispatch:
+
 permissions:
   contents: write
+
 concurrency:
   group: lidl-scanner
   cancel-in-progress: false
+
 jobs:
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+
       - run: pip install -r requirements.txt
+
       - run: python scanner.py
+
       - name: Upload diagnostics on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: scanner-diagnostics
           path: diagnostics/
           if-no-files-found: ignore
           retention-days: 7
+
       - name: Commit results
         run: |
           git config user.name 'github-actions[bot]'
