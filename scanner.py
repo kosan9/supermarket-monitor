@@ -1,5 +1,6 @@
 import csv
 import re
+import json
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -19,7 +20,7 @@ CATEGORIES = {
 FIELDS = ['scan_date', 'category', 'product_id', 'name', 'price', 'url', 'lidl_plus_price', 'available_from', 'available_until', 'ian']
 DATA = Path(__file__).resolve().parent / 'data'
 UK = ZoneInfo('Europe/London')
-
+DIAGNOSTICS = Path(__file__).resolve().parent / 'diagnostics'
 
 def date_from_timestamp(value):
     return datetime.fromtimestamp(value, UK).date().isoformat() if value is not None else ''
@@ -32,33 +33,106 @@ def money(value):
     return f'{amount:.2f}'
 
 
+def parse_regular_price(text):
+    # Pound format: Regular price £1.29
+    match = re.search(
+        r'Regular\s+price\s*:?\s*£\s*(\d[\d,]*(?:\.\d{1,2})?)(?![\d.,])',
+        text,
+        re.I
+    )
+    if match:
+        return money(match.group(1).replace(',', ''))
+
+    # Pence format: Regular price 62p/swede
+    match = re.search(
+        r'Regular\s+price\s*:?\s*(\d+(?:\.\d+)?)\s*p\b',
+        text,
+        re.I
+    )
+    if match:
+        return money(Decimal(match.group(1)) / Decimal(100))
+
+    return None
+
+
+def save_diagnostic(item):
+    DIAGNOSTICS.mkdir(parents=True, exist_ok=True)
+
+    pid = str(item.get('code', 'unknown'))
+    pid = re.sub(r'[^a-zA-Z0-9_-]', '_', pid)
+
+    path = DIAGNOSTICS / f'product_{pid}.json'
+
+    path.write_text(
+        json.dumps(item, indent=2, ensure_ascii=False),
+        encoding='utf-8'
+    )
+
+    print(f'Diagnostic saved: {path}', flush=True)
+
+
 def parse_item(item):
-    d = item['gridbox']['data']
-    pid = str(d['productId'])
-    name = ' '.join(d['fullTitle'].split())
-    url = urljoin(BASE, d['canonicalUrl'])
-    if not name or urlsplit(url).netloc != 'www.lidl.co.uk' or not urlsplit(url).path.endswith('/p' + pid):
-        raise ValueError(f'Invalid metadata: {pid}')
-    price = d.get('price', {}).get('price')
-    offers = d.get('lidlPlus', [])
-    plus = {money(o['price']['price']) for o in offers if o.get('price', {}).get('price') is not None}
-    if len(plus) > 1:
-        raise ValueError(f'Ambiguous Lidl Plus price: {pid}')
-    if price is None:
-        regular = set()
-        for offer in offers:
-            text = offer.get('price', {}).get('basePrice', {}).get('text', '')
-            match = re.search(r'Regular price\s*£\s*(\d[\d,]*\.\d{2})', text, re.I)
-            if match:
-                regular.add(match.group(1).replace(',', ''))
-        if len(regular) != 1:
-            raise ValueError(f'Missing or ambiguous regular price: {pid} {name}')
-        price = regular.pop()
-    return dict(product_id=pid, name=name, price=money(price), url=url,
-                lidl_plus_price=next(iter(plus), ''),
-                available_from=date_from_timestamp(d.get('storeStartDate')),
-                available_until=date_from_timestamp(d.get('storeEndDate')),
-                ian=';'.join(map(str, d.get('ians', []))))
+    try:
+        d = item['gridbox']['data']
+        pid = str(d['productId'])
+        name = ' '.join(d['fullTitle'].split())
+        url = urljoin(BASE, d['canonicalUrl'])
+
+        if (
+            not name
+            or urlsplit(url).netloc != 'www.lidl.co.uk'
+            or not urlsplit(url).path.endswith('/p' + pid)
+        ):
+            raise ValueError(f'Invalid metadata: {pid}')
+
+        price = d.get('price', {}).get('price')
+        offers = d.get('lidlPlus', [])
+
+        plus = {
+            money(o['price']['price'])
+            for o in offers
+            if o.get('price', {}).get('price') is not None
+        }
+
+        if len(plus) > 1:
+            raise ValueError(f'Ambiguous Lidl Plus price: {pid}')
+
+        if price is None:
+            regular = set()
+
+            for offer in offers:
+                text = (
+                    offer.get('price', {})
+                    .get('basePrice', {})
+                    .get('text', '')
+                )
+
+                parsed = parse_regular_price(text)
+
+                if parsed is not None:
+                    regular.add(parsed)
+
+            if len(regular) != 1:
+                raise ValueError(
+                    f'Missing or ambiguous regular price: {pid} {name}'
+                )
+
+            price = regular.pop()
+
+        return dict(
+            product_id=pid,
+            name=name,
+            price=money(price),
+            url=url,
+            lidl_plus_price=next(iter(plus), ''),
+            available_from=date_from_timestamp(d.get('storeStartDate')),
+            available_until=date_from_timestamp(d.get('storeEndDate')),
+            ian=';'.join(map(str, d.get('ians', [])))
+        )
+
+    except Exception:
+        save_diagnostic(item)
+        raise
 
 
 def scan_category(session, category, cid):
