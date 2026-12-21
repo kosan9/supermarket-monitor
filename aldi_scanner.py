@@ -310,6 +310,49 @@ class AldiScanner:
 
         return counts.pop()
 
+    @staticmethod
+    def parse_offer_date(label, scan_date):
+        match = re.search(
+            r'In Store\s+(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)'
+            r'\s+(\d{1,2})\s+([A-Za-z]{3})\b',
+            label,
+            re.I,
+        )
+
+        if not match:
+            return ''
+
+        reference = date.fromisoformat(scan_date)
+
+        candidates = []
+
+        for year in (
+            reference.year - 1,
+            reference.year,
+            reference.year + 1,
+        ):
+            try:
+                candidate = datetime.strptime(
+                    f'{match.group(1)} {match.group(2)} {year}',
+                    '%d %b %Y',
+                ).date()
+
+                candidates.append(candidate)
+
+            except ValueError:
+                continue
+
+        if not candidates:
+            return ''
+
+        nearest = min(
+            candidates,
+            key=lambda d: abs((d - reference).days),
+        )
+
+        return nearest.isoformat()
+
+
     def parse_product(
         self,
         tile,
@@ -409,6 +452,16 @@ class AldiScanner:
 
             discount_pct = f'{discount:.2f}'
 
+        label = get_text(
+            tile,
+            '.product-tile__badges',
+        )
+
+        offer_date = (
+            offer_date
+            or self.parse_offer_date(label, scan_date)
+        )
+
         return {
             'scan_date': scan_date,
             'category': category,
@@ -424,10 +477,7 @@ class AldiScanner:
             'discount_pct': discount_pct,
             'store': self.store,
             'offer_dates': offer_date,
-            'label': get_text(
-                tile,
-                '.product-tile__badges',
-            ),
+            'label': label,
             'brand': brand,
             'unit_price': (
                 price_text
@@ -862,30 +912,6 @@ def main():
                 page = browser.new_page()
                 scanner = AldiScanner(page)
 
-                print(
-                    '\nDiscovering dated offers...',
-                    flush=True,
-                )
-
-                landing = scanner.fetch(LANDING)
-
-                offers = scanner.discover_offers(
-                    landing
-                )
-
-                if not offers:
-                    raise RuntimeError(
-                        'No dated offers discovered'
-                    )
-
-                for offer_date in offers:
-                    print(f'  {offer_date}')
-
-                print(
-                    '\nScanning all Specialbuys...',
-                    flush=True,
-                )
-
                 products = scanner.scan_listing(
                     SPECIALBUYS,
                     'Specialbuys',
@@ -901,25 +927,6 @@ def main():
                     all_rows,
                     products,
                 )
-
-                for offer_date, url in offers.items():
-
-                    print(
-                        f'\nScanning offer: {offer_date}',
-                        flush=True,
-                    )
-
-                    products = scanner.scan_listing(
-                        url,
-                        'Dated offers',
-                        scan_date,
-                        offer_date,
-                    )
-
-                    scanner.merge_products(
-                        all_rows,
-                        products,
-                    )
 
             finally:
                 browser.close()
