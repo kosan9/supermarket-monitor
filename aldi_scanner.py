@@ -23,6 +23,33 @@ SPECIALBUYS = (
     BASE + '/products/specialbuys/k/1588161416584096'
 )
 
+CATEGORIES = {
+    'Electricals': (
+        'electricals',
+        '1588161416584101',
+    ),
+    'Home': (
+        'home',
+        '1588161416584104',
+    ),
+    'Garden': (
+        'garden',
+        '1588161416584106',
+    ),
+    'Kitchen': (
+        'kitchen',
+        '1588161416584105',
+    ),
+    'Motoring and Travel': (
+        'motoring-and-travel',
+        '1588161416584107',
+    ),
+    'Sports and Leisure': (
+        'sports-and-leisure',
+        '1588161416584108',
+    ),
+}
+
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / 'data' / 'aldi'
 DIAGNOSTICS = ROOT / 'diagnostics' / 'aldi'
@@ -912,21 +939,28 @@ def main():
                 page = browser.new_page()
                 scanner = AldiScanner(page)
 
-                products = scanner.scan_listing(
-                    SPECIALBUYS,
-                    'Specialbuys',
-                    scan_date,
-                )
+                for category, (slug, category_id) in CATEGORIES.items():
 
-                if not products:
-                    raise RuntimeError(
-                        'Specialbuys listing is empty'
+                    url = (
+                        f'{BASE}/products/specialbuys/'
+                        f'{slug}/k/{category_id}'
                     )
 
-                scanner.merge_products(
-                    all_rows,
-                    products,
-                )
+                    print(
+                        f'\nScanning {category}...',
+                        flush=True,
+                    )
+
+                    products = scanner.scan_listing(
+                        url,
+                        category,
+                        scan_date,
+                    )
+
+                    scanner.merge_products(
+                        all_rows,
+                        products,
+                    )
 
             finally:
                 browser.close()
