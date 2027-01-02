@@ -821,7 +821,10 @@ def save(rows, scan_date):
 
     write_csv(
         history_path,
-        old + rows,
+        old + [
+            row for row in rows
+            if row['scan_date'] == scan_date
+        ],
     )
 
     write_csv(
@@ -938,6 +941,7 @@ def main():
             try:
                 page = browser.new_page()
                 scanner = AldiScanner(page)
+                unavailable_categories = set()
 
                 for category, (slug, category_id) in CATEGORIES.items():
 
@@ -951,11 +955,26 @@ def main():
                         flush=True,
                     )
 
-                    products = scanner.scan_listing(
-                        url,
-                        category,
-                        scan_date,
-                    )
+                    try:
+                        products = scanner.scan_listing(
+                            url,
+                            category,
+                            scan_date,
+                        )
+                    except RuntimeError as error:
+                        if (
+                            category == 'Garden'
+                            and str(error) == f'Unexpected listing redirect: {BASE}/products'
+                        ):
+                            print(
+                                f'WARNING: {category} temporarily unavailable',
+                                flush=True,
+                            )
+                            unavailable_categories.add(category)
+                            continue
+
+                        raise
+
 
                     scanner.merge_products(
                         all_rows,
@@ -1004,7 +1023,27 @@ def main():
             DATA / 'latest.csv'
         )
 
+        if unavailable_categories:
+            preserved = [
+                row for row in previous
+                if row['category'] in unavailable_categories
+            ]
+
+            rows.extend(preserved)
+
+            print(
+                f'WARNING: Partial scan. '
+                f'Unavailable categories: {unavailable_categories}',
+                flush=True,
+            )
+
+            print(
+                f'Preserved {len(preserved)} previous products',
+                flush=True,
+            )
+
         report_changes(previous, rows)
+
 
         if args.dry_run:
             print(
